@@ -1,0 +1,47 @@
+name: RDP Ubuntu
+
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Desktop Environment and XRDP
+        run: |
+          sudo apt update
+          sudo apt install -y xfce4 xfce4-goodies xrdp curl unzip
+
+          # Create new user
+          sudo adduser rajput --gecos "" --disabled-password
+          echo "rajput:rajput@123" | sudo chpasswd
+          echo "rajput ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/rajput
+
+          # Set up home and .xsession
+          sudo mkdir -p /home/rajput
+          sudo chown rajput:rajput /home/rajput
+          echo "startxfce4" | sudo tee /home/rajput/.xsession
+          sudo chown rajput:rajput /home/rajput/.xsession
+
+          # Enable XRDP
+          sudo systemctl enable xrdp
+
+      - name: Download and Configure ngrok
+        run: |
+          curl -s https://ngrok-agent.s3.amazonaws.com/ngrok.asc | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null
+          echo "deb https://ngrok-agent.s3.amazonaws.com buster main" | sudo tee /etc/apt/sources.list.d/ngrok.list
+          sudo apt update
+          sudo apt install ngrok
+
+          # Ngrok Authtoken (already filled in)
+          ngrok config add-authtoken 2SjGxLrL4gxH2Zn6F4AZAc5cchW_7j1nCK7LbJLxEvMntXGDJ
+
+      - name: Start XRDP and ngrok tunnel
+        run: |
+          sudo systemctl start xrdp
+          ngrok tcp 3389 > /dev/null &
+          sleep 10
+          curl -s http://127.0.0.1:4040/api/tunnels > tunnels.json
+          cat tunnels.json
+
+      - name: Complete job
+        run: echo "RDP setup complete!"
